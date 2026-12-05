@@ -168,3 +168,11 @@ Unggah hasil pekerjaanmu pada penugasan di **Microsoft Teams** dengan menyertaka
 2. **Berkas `server/game.db`** hasil pengujianmu sendiri di dalam paket pengumpulan (berisi minimal satu akun dengan nama atau NIM-mu, serta kolom baru hasil migrasi SQLite). *(Catatan: apabila kamu juga meng-commit ke Git pribadi, file `.db` ada di `.gitignore`, sehingga perlu ditambahkan eksplisit dengan `git add -f server/game.db`.)*
 3. **Penjelasan singkat (3-5 kalimat)** di bagian bawah `README.md` (dan pada Isian 5.1 di Jobsheet) mengenai **modifikasi vektor** yang kamu buat.
 4. **Berkas [`docs/JOBSHEET_BAB3_VECTOR_VALLEY.docx`](docs/JOBSHEET_BAB3_VECTOR_VALLEY.docx)** yang telah diisi lengkap (potongan kode, tangkapan layar yang menunjukkan terminal, peramban, dan isi `game.db`, serta jawaban analisis).
+
+---
+
+## 8. Modifikasi Vektor (Kelompok 8, Kelas 2B)
+
+**Opsi yang dipilih:** Opsi 4 - Visualisasi Vektor / Sprite AI (ditambah peta sirkuit baru dan polisi pengejar)
+
+Fitur yang dibuat adalah visualisasi vektor pada game (Opsi 4): panah kuning menggambar vektor kecepatan mobil v = (vx, vy) dari titik pusat mobil c ke titik c + 12v, sehingga arah dan besar kecepatan terlihat langsung, terutama saat mobil meluncur di bercak oli. Kerucut radar polisi digambar dari arah hadap polisi, yaitu vektor satuan kecepatan polisi, dengan setengah sudut 30° dan jari-jari 72 piksel, sama dengan syarat cos θ = d_dir · f_dir ≥ cos(fov/2) pada `trainer_can_see`. Polisi mengejar pemain dengan vektor kejar d = normalize(target - posisi) × kecepatan maksimum, dan arah sprite diputar mengikuti arah gerak θ = atan2(vy, vx). Mobil Porsche dan polisi digambar sebagai sprite 16×16 yang berputar mengikuti arah tersebut, dengan gambar cadangan dari bentuk vektor bila file PNG tidak ada. Di game, panah kuning tetap menunjuk ke arah luncur setelah tombol dilepas di area oli, kerucut berubah merah saat pemain terdeteksi, dan mobil kembali ke garis start saat jarak ke polisi kurang dari 11 piksel.
