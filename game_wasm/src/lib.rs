@@ -176,35 +176,134 @@ impl GameEngine {
             input.x += 1.0;
         }
 
+        // Pemain: di aspal kecepatan = arah input; di oli kecepatan hanya
+        // diinterpolasi pelan menuju target sehingga mobil terus meluncur (inersia).
         let tile = self.tile_at(self.player_pos.x + 8.0, self.player_pos.y + 8.0);
-        if tile == 2 {
+        self.on_oil = tile == 2;
+        if self.on_oil {
             if input.norm() > 0.0 {
-                let target = input.normalize().scale(1.6);
-                self.player_vel = self.player_vel.add(target.sub(self.player_vel).scale(0.1));
+                let target = input.normalize().scale(OIL_TOP_SPEED);
+                self.player_vel = self
+                    .player_vel
+                    .add(target.sub(self.player_vel).scale(OIL_GRIP));
             }
         } else {
-            self.player_vel = input.normalize().scale(1.5);
+            self.player_vel = input.normalize().scale(PLAYER_SPEED);
         }
 
-        let mut next = self.player_pos.add(self.player_vel);
-        if self.hits_wall(next.x, self.player_pos.y) {
-            self.player_vel = self.player_vel.slide_along_wall(Vec2::new(1.0, 0.0));
-            next.x = self.player_pos.x;
-        }
-        if self.hits_wall(next.x, next.y) {
-            self.player_vel = self.player_vel.slide_along_wall(Vec2::new(0.0, 1.0));
-            next.y = self.player_pos.y;
-        }
-        self.player_pos = next;
+        let (pos, vel) = self.step_body(self.player_pos, self.player_vel);
+        self.player_pos = pos;
+        self.player_vel = vel;
 
+        self.update_police();
+
+        // Radar polisi: jarak + sudut pandang (dot product) dan tidak terhalang infield.
+        let pc = self.trainer_pos.add(Vec2::new(8.0, 8.0));
+        let ppc = self.player_pos.add(Vec2::new(8.0, 8.0));
         self.spotted = trainer_can_see(
             self.trainer_pos,
             self.trainer_dir,
             self.player_pos,
             72.0,
             60.0,
-        );
+        ) && self.line_clear(pc, ppc);
+
+        // Tertangkap: jarak ke polisi (norma) di bawah radius tangkap.
+        if self.trainer_pos.sub(self.player_pos).norm() < CATCH_RADIUS {
+            self.caught_count += 1;
+            self.reset_chase();
+        }
+
         self.render();
+    }
+}
+
+impl GameEngine {
+    fn reset_chase(&mut self) {
+        self.player_pos = Vec2::new(PLAYER_START.0, PLAYER_START.1);
+        self.player_vel = Vec2::new(0.0, 0.0);
+        self.trainer_pos = Vec2::new(POLICE_START.0, POLICE_START.1);
+        self.trainer_vel = Vec2::new(0.0, 0.0);
+        self.trainer_dir = Vec2::new(-1.0, 0.0);
+        self.wp_idx = 2;
+        self.spotted = false;
+        self.on_oil = false;
+    }
+
+    /// Menggerakkan benda dengan tabrakan dinding: komponen kecepatan yang
+    /// menembus dinding dibuang lewat `slide_along_wall` (proyeksi ortogonal).
+    fn step_body(&self, pos: Vec2, vel: Vec2) -> (Vec2, Vec2) {
+        let mut vel = vel;
+        let mut next = pos.add(vel);
+        if self.hits_wall(next.x, pos.y) {
+            vel = vel.slide_along_wall(Vec2::new(1.0, 0.0));
+            next.x = pos.x;
+        }
+        if self.hits_wall(next.x, next.y) {
+            vel = vel.slide_along_wall(Vec2::new(0.0, 1.0));
+            next.y = pos.y;
+        }
+        (next, vel)
+    }
+
+    fn update_police(&mut self) {
+        let pc = self.trainer_pos.add(Vec2::new(8.0, 8.0));
+        let ppc = self.player_pos.add(Vec2::new(8.0, 8.0));
+        let target = self.police_target(pc, ppc);
+
+        // Vektor kejar: arah satuan menuju target dikali kecepatan maksimum polisi.
+        let desired = target.sub(pc).normalize().scale(POLICE_SPEED);
+        // Di oli polisi juga kehilangan grip: kecepatan hampir tidak bisa diubah.
+        let grip = if self.tile_at(pc.x, pc.y) == 2 {
+            POLICE_OIL_GRIP
+        } else {
+            POLICE_GRIP
+        };
+        self.trainer_vel = self
+            .trainer_vel
+            .add(desired.sub(self.trainer_vel).scale(grip));
+
+        let (pos, vel) = self.step_body(self.trainer_pos, self.trainer_vel);
+        self.trainer_pos = pos;
+        self.trainer_vel = vel;
+
+        // Arah hadap mengikuti vektor satuan kecepatan.
+        if self.trainer_vel.norm() > 0.05 {
+            self.trainer_dir = self.trainer_vel.normalize();
+        }
+    }
+
+    /// Titik tujuan polisi: langsung ke pemain bila garis pandang bebas,
+    /// jika tidak ikuti waypoint sirkuit lewat arah putar terpendek.
+    fn police_target(&mut self, pc: Vec2, ppc: Vec2) -> Vec2 {
+        if self.line_clear(pc, ppc) {
+            self.wp_idx = nearest_waypoint_ahead(pc, self.trainer_vel);
+            return ppc;
+        }
+
+        let goal = nearest_waypoint_ahead(ppc, Vec2::new(0.0, 0.0));
+        let fwd = (goal + WP_N - self.wp_idx) % WP_N;
+        let back = (self.wp_idx + WP_N - goal) % WP_N;
+        let step = if fwd <= back { 1 } else { WP_N - 1 };
+
+        let wp = waypoint(self.wp_idx);
+        if pc.sub(wp).norm() < 14.0 && self.wp_idx != goal {
+            self.wp_idx = (self.wp_idx + step) % WP_N;
+        }
+        waypoint(self.wp_idx)
+    }
+
+    /// Garis pandang bebas jika tidak ada tile pembatas di sepanjang segmen a -> b.
+    fn line_clear(&self, a: Vec2, b: Vec2) -> bool {
+        let d = b.sub(a);
+        let steps = (d.norm() / 4.0).ceil() as i32;
+        for i in 1..steps {
+            let p = a.add(d.scale(i as f32 / steps as f32));
+            if self.is_solid(p.x, p.y) {
+                return false;
+            }
+        }
+        true
     }
 
     fn tile_at(&self, px: f32, py: f32) -> u8 {
