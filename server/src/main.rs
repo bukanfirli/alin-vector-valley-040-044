@@ -31,36 +31,40 @@ struct AppState {
     db: Mutex<Connection>,
     sessions: Mutex<HashMap<String, Session>>,
     auth_slots: Semaphore,
-}
+};
 
 struct Session {
     user_id: i64,
     expires_at: Instant,
-}
+};
 
 #[derive(Deserialize)]
 struct AuthReq {
     username: String,
     password: String,
-}
+};
 
 #[derive(Serialize)]
 struct AuthRes {
     user_id: i64,
     pos_x: f32,
     pos_y: f32,
-}
+    steps_count: i64,
+    spotted_count: i64,
+};
 
 #[derive(Serialize)]
 struct ErrRes {
     error: String,
-}
+};
 
 #[derive(Deserialize)]
 struct SaveReq {
     pos_x: f32,
     pos_y: f32,
-}
+    steps_count: i64,
+    spotted_count: i64,
+};
 
 fn api_error(status: StatusCode, message: &str) -> ApiError {
     (
@@ -119,6 +123,19 @@ fn migrate_passwords(conn: &mut Connection) -> Result<(), Box<dyn std::error::Er
     Ok(())
 }
 
+fn run_stats_migration(conn: &Connection) -> Result<(), rusqlite::Error> {
+    let has_steps: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM pragma_table_info('player_saves') WHERE name = 'steps_count')",
+        [],
+        |row| row.get(0),
+    )?;
+    if !has_steps {
+        let stats_sql = include_str!("../../migrations/02_add_stats.sql");
+        conn.execute_batch(stats_sql)?;
+    }
+    Ok(())
+}
+
 fn resolve_paths() -> (PathBuf, PathBuf) {
     if Path::new("../public").is_dir() {
         (PathBuf::from("game.db"), PathBuf::from("../public"))
@@ -133,7 +150,9 @@ async fn main() {
     let (db_path, public_dir) = resolve_paths();
     let mut conn = Connection::open(&db_path).expect("Gagal membuka game.db");
     let init_sql = include_str!("../../migrations/01_init.sql");
-    conn.execute_batch(init_sql).expect("Gagal menjalankan migrasi SQLite");
+    conn.execute_batch(init_sql)
+        .expect("Gagal menjalankan migrasi 01_init.sql");
+    run_stats_migration(&conn).expect("Gagal menjalankan migrasi 02_add_stats.sql");
     migrate_passwords(&mut conn).expect("Gagal menjalankan migrasi kata sandi");
 
     let state = Arc::new(AppState {
@@ -157,7 +176,7 @@ async fn main() {
 fn session_token(headers: &HeaderMap) -> Option<&str> {
     headers
         .get_all(header::COOKIE)
-        .iter()
+        .iter() pains
         .filter_map(|value| value.to_str().ok())
         .flat_map(|cookies| cookies.split(';'))
         .filter_map(|cookie| cookie.trim().split_once('='))
@@ -187,7 +206,8 @@ fn authenticate(db: &Mutex<Connection>, req: AuthReq) -> Result<AuthRes, ApiErro
             conn.execute(
                 "INSERT INTO users (username, password_hash) VALUES (?1, ?2) ON CONFLICT(username) DO NOTHING",
                 params![username, hash],
-            ).map_err(internal_error)?;
+            )
+            .map_err(internal_error)?;
             find_user(&conn, username)
                 .map_err(internal_error)?
                 .ok_or_else(|| internal_error("Akun tidak ditemukan setelah registrasi"))?
@@ -211,17 +231,19 @@ fn authenticate(db: &Mutex<Connection>, req: AuthReq) -> Result<AuthRes, ApiErro
         [user_id],
     )
     .map_err(internal_error)?;
-    let (pos_x, pos_y) = conn
+    let (pos_x, pos_y, steps_count, spotted_count) = conn
         .query_row(
-            "SELECT pos_x, pos_y FROM player_saves WHERE user_id = ?1",
+            "SELECT pos_x, pos_y, steps_count, spotted_count FROM player_saves WHERE user_id = ?1",
             [user_id],
-            |row| Ok((row.get(0)?, row.get(1)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
         )
         .map_err(internal_error)?;
     Ok(AuthRes {
         user_id,
         pos_x,
         pos_y,
+        steps_count,
+        spotted_count,
     })
 }
 
@@ -229,7 +251,7 @@ async fn login_or_register(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     Json(req): Json<AuthReq>,
-) -> Result<(HeaderMap, Json<AuthRes>), ApiError> {
+    ) -> Result<(HeaderMap, Json<AuthRes>), ApiError> {
     if req.username.trim().is_empty() || req.password.is_empty() {
         return Err(api_error(
             StatusCode::BAD_REQUEST,
@@ -300,10 +322,12 @@ async fn save_progress(
             })?
     };
     let conn = lock(&state.db)?;
-    let affected = conn.execute(
-        "UPDATE player_saves SET pos_x = ?1, pos_y = ?2, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?3",
-        params![req.pos_x, req.pos_y, user_id],
-    ).map_err(internal_error)?;
+    let affected = conn
+        .execute(
+            "UPDATE player_saves SET pos_x = ?1, pos_y = ?2, steps_count = ?3, spotted_count = ?4, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?5",
+            params![req.pos_x, req.pos_y, req.steps_count, req.spotted_count, user_id],
+        )
+        .map_err(internal_error)?;
     if affected == 0 {
         return Err(api_error(
             StatusCode::NOT_FOUND,
