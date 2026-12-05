@@ -552,6 +552,54 @@
         loginBtn.disabled = false;
       }
     });
+
+    saveBtn.addEventListener('click', async () => {
+      if (!engine || saveBtn.disabled) return;
+      saveBtn.disabled = true;
+      saveMsgEl.textContent = 'Menyimpan...';
+      try {
+        const resp = await fetch('/api/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            pos_x: engine.get_pos_x(),
+            pos_y: engine.get_pos_y(),
+            steps_count: stepsCount,
+            spotted_count: spottedCount,
+          }),
+        });
+        if (resp.status === 401) {
+          cancelAnimationFrame(animId);
+          engine = null;
+          mask = 0;
+          loginBox.style.display = '';
+          statusEl.textContent = 'Belum login';
+          saveMsgEl.textContent = '';
+          loginErr.textContent = 'Sesi berakhir. Silakan login kembali.';
+          upassInput.focus();
+          return;
+        }
+        if (!resp.ok) {
+          const data = await resp.json().catch(() => ({}));
+          saveMsgEl.style.color = '#f7768e';
+          saveMsgEl.textContent = data.error || 'Gagal menyimpan progres.';
+          return;
+        }
+        saveMsgEl.style.color = '#9ece6a';
+        saveMsgEl.textContent = 'Progres &amp; statistik tersimpan!';
+        setTimeout(() => {
+          if (saveMsgEl.textContent === 'Progres &amp; statistik tersimpan!') {
+            saveMsgEl.textContent = '';
+          }
+        }, 2500);
+      } catch (err) {
+        saveMsgEl.style.color = '#f7768e';
+        saveMsgEl.textContent = 'Gagal terhubung ke server.';
+        console.error(err);
+      } finally {
+        saveBtn.disabled = !engine;
+      }
+    });
   </script>
 </body>
 
