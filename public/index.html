@@ -244,4 +244,159 @@
       <div></div><button class="btn" data-bit="1" type="button">▲</button>
       <div></div>
       <button class="btn" data-bit="4" type="button">◀</button>
-      <div></div><button class="btn" data
+      <div></div><button class="btn" data-bit="8" type="button">▶</button>
+      <div></div><button class="btn" data-bit="2" type="button">▼</button>
+      <div></div>
+    </div>
+  </div>
+
+  <script type="module">
+    const loginForm = document.getElementById('login-form');
+    const loginBox = document.getElementById('login-box');
+    const loginErr = document.getElementById('login-error');
+    const statusEl = document.getElementById('status');
+    const hudEl = document.getElementById('hud');
+    const saveMsgEl = document.getElementById('save-msg');
+    const loginBtn = document.getElementById('btn-go');
+    const saveBtn = document.getElementById('btn-save');
+    const unameInput = document.getElementById('uname');
+    const upassInput = document.getElementById('upass');
+
+    let engine = null;
+    let animId = null;
+    let mask = 0;
+    let stepsCount = 0;
+    let spottedCount = 0;
+    let prevSpotted = false;
+    let carAngle = 0;
+    let frame = 0;
+    let caughtCount = 0;
+    let caughtFlash = 0;
+    let lastSpotFrame = -999;
+
+    const keys = {
+      ArrowUp: 1, KeyW: 1,
+      ArrowDown: 2, KeyS: 2,
+      ArrowLeft: 4, KeyA: 4,
+      ArrowRight: 8, KeyD: 8,
+    };
+
+    window.addEventListener('keydown', (e) => {
+      if (!engine) return;
+      if (keys[e.code]) {
+        e.preventDefault();
+        mask |= keys[e.code];
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (keys[e.code]) {
+        mask &= ~keys[e.code];
+      }
+    });
+    window.addEventListener('blur', () => { mask = 0; });
+
+    document.querySelectorAll('[data-bit]').forEach((btn) => {
+      const bit = Number(btn.dataset.bit);
+      const release = () => { mask &= ~bit; };
+      btn.addEventListener('pointerdown', (e) => { e.preventDefault(); mask |= bit; });
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointercancel', release);
+      btn.addEventListener('pointerleave', release);
+    });
+
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (loginBtn.disabled) return;
+      loginBtn.disabled = true;
+      loginErr.textContent = '';
+
+      try {
+        const resp = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: unameInput.value.trim(),
+            password: upassInput.value,
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          loginErr.textContent = data.error || 'Login gagal.';
+          return;
+        }
+
+        let wasmMod;
+        try {
+          wasmMod = await import('./pkg/game_wasm.js');
+        } catch (impErr) {
+          loginErr.textContent = 'WASM belum dikompilasi. Jalankan: cd game_wasm && wasm-pack build --target web --out-dir ../public/pkg';
+          console.error(impErr);
+          return;
+        }
+
+        const wasm = await wasmMod.default();
+        if (typeof wasmMod.GameEngine.prototype.get_caught_count !== 'function') {
+          loginErr.textContent = 'WASM masih versi lama. Jalankan: cd game_wasm && wasm-pack build --target web --out-dir ../public/pkg';
+          return;
+        }
+        engine = new wasmMod.GameEngine(data.pos_x, data.pos_y);
+        const userId = data.user_id;
+        stepsCount = data.steps_count || 0;
+        spottedCount = data.spotted_count || 0;
+        prevSpotted = false;
+        frame = 0;
+        caughtCount = 0;
+        caughtFlash = 0;
+        lastSpotFrame = -999;
+        upassInput.value = '';
+        saveMsgEl.textContent = '';
+
+        loginBox.style.display = 'none';
+        saveBtn.disabled = false;
+
+        const ctx = document.getElementById('gba').getContext('2d');
+
+        function loop() {
+          try {
+            const oldX = engine.get_pos_x();
+            const oldY = engine.get_pos_y();
+            engine.set_input(mask);
+            engine.update();
+
+            frame += 1;
+            const newX = engine.get_pos_x();
+            const newY = engine.get_pos_y();
+
+            const dx = newX - oldX;
+            const dy = newY - oldY;
+            if (Math.hypot(dx, dy) > 0.05) {
+              stepsCount += 1;
+              carAngle = Math.atan2(dy, dx);
+            }
+
+            const px = new Uint8ClampedArray(wasm.memory.buffer, engine.get_buffer_ptr(), 240 * 160 * 4);
+            ctx.putImageData(new ImageData(px, 240, 160), 0, 0);
+
+            const posText = `(${newX.toFixed(1)}, ${newY.toFixed(1)})`;
+            statusEl.textContent = `ID: ${userId} | Pos: ${posText} | Jarak: ${stepsCount}`;
+            animId = requestAnimationFrame(loop);
+          } catch (err) {
+            hudEl.style.color = '#f7768e';
+            hudEl.textContent = 'Eksekusi WASM terhenti. Periksa konsol peramban.';
+            console.error(err);
+            if (animId) cancelAnimationFrame(animId);
+          }
+        }
+
+        animId = requestAnimationFrame(loop);
+      } catch (err) {
+        loginErr.textContent = `Terjadi kesalahan: ${err.message}`;
+        console.error(err);
+      } finally {
+        loginBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+
+</html>
