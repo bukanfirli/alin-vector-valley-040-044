@@ -31,18 +31,18 @@ struct AppState {
     db: Mutex<Connection>,
     sessions: Mutex<HashMap<String, Session>>,
     auth_slots: Semaphore,
-};
+}
 
 struct Session {
     user_id: i64,
     expires_at: Instant,
-};
+}
 
 #[derive(Deserialize)]
 struct AuthReq {
     username: String,
     password: String,
-};
+}
 
 #[derive(Serialize)]
 struct AuthRes {
@@ -51,12 +51,12 @@ struct AuthRes {
     pos_y: f32,
     steps_count: i64,
     spotted_count: i64,
-};
+}
 
 #[derive(Serialize)]
 struct ErrRes {
     error: String,
-};
+}
 
 #[derive(Deserialize)]
 struct SaveReq {
@@ -64,7 +64,7 @@ struct SaveReq {
     pos_y: f32,
     steps_count: i64,
     spotted_count: i64,
-};
+}
 
 fn api_error(status: StatusCode, message: &str) -> ApiError {
     (
@@ -176,7 +176,7 @@ async fn main() {
 fn session_token(headers: &HeaderMap) -> Option<&str> {
     headers
         .get_all(header::COOKIE)
-        .iter() pains
+        .iter()
         .filter_map(|value| value.to_str().ok())
         .flat_map(|cookies| cookies.split(';'))
         .filter_map(|cookie| cookie.trim().split_once('='))
@@ -251,7 +251,7 @@ async fn login_or_register(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     Json(req): Json<AuthReq>,
-    ) -> Result<(HeaderMap, Json<AuthRes>), ApiError> {
+) -> Result<(HeaderMap, Json<AuthRes>), ApiError> {
     if req.username.trim().is_empty() || req.password.is_empty() {
         return Err(api_error(
             StatusCode::BAD_REQUEST,
