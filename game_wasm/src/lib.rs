@@ -11,16 +11,16 @@ const BTN_DOWN: u8 = 1 << 1;
 const BTN_LEFT: u8 = 1 << 2;
 const BTN_RIGHT: u8 = 1 << 3;
 
-// 0 = Rumput, 1 = Dinding, 2 = Lantai Es
+// 0 = Aspal Sirkuit, 1 = Pembatas Beton (Sliding Collision), 2 = Lintasan Es/Oli (Drift Inersia)
 const MAP: [[u8; 15]; 10] = [
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 0, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 0, 2, 2, 2, 2, 2, 0, 0, 1, 1, 0, 0, 1],
-    [1, 0, 0, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+    [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1],
+    [1, 0, 2, 2, 2, 0, 1, 0, 2, 2, 2, 2, 0, 0, 1],
+    [1, 0, 2, 2, 2, 0, 0, 0, 2, 2, 1, 1, 0, 0, 1],
+    [1, 0, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+    [1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+    [1, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 0, 0, 0, 1],
+    [1, 0, 0, 1, 1, 0, 0, 0, 2, 2, 2, 0, 0, 0, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
 ];
@@ -64,7 +64,7 @@ impl GameEngine {
     pub fn set_input(&mut self, mask: u8) {
         self.input_mask = mask;
     }
-
+    
     pub fn get_buffer_ptr(&self) -> *const u8 {
         self.buffer.as_ptr()
     }
@@ -79,6 +79,22 @@ impl GameEngine {
 
     pub fn get_pos_y(&self) -> f32 {
         self.player_pos.y
+    }
+
+    pub fn get_vel_x(&self) -> f32 {
+        self.player_vel.x
+    }
+
+    pub fn get_vel_y(&self) -> f32 {
+        self.player_vel.y
+    }
+
+    pub fn get_trainer_x(&self) -> f32 {
+        self.trainer_pos.x
+    }
+
+    pub fn get_trainer_y(&self) -> f32 {
+        self.trainer_pos.y
     }
 
     pub fn update(&mut self) {
@@ -164,16 +180,15 @@ impl GameEngine {
         for ty in 0..10 {
             for tx in 0..15 {
                 let c = match MAP[ty][tx] {
-                    1 => [45, 90, 55, 255],
-                    2 => [165, 225, 250, 255],
-                    _ => [130, 200, 100, 255],
+                    1 => [42, 48, 66, 255],
+                    2 => [125, 211, 252, 255],
+                    _ => [55, 65, 81, 255],
                 };
                 self.draw_rect(tx as i32 * 16, ty as i32 * 16, 16, 16, c);
             }
         }
         let (tx, ty) = (self.trainer_pos.x as i32, self.trainer_pos.y as i32);
-        self.draw_rect(tx + 2, ty + 2, 12, 12, [40, 80, 220, 255]);
-        // Indikator arah hadap Trainer
+        self.draw_rect(tx + 2, ty + 2, 12, 12, [30, 64, 175, 255]);
         let face_x = tx + 7 + (self.trainer_dir.x * 4.0) as i32;
         let face_y = ty + 7 + (self.trainer_dir.y * 4.0) as i32;
         self.draw_rect(face_x, face_y, 2, 2, [255, 235, 120, 255]);

@@ -1,38 +1,229 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Starter Kit - Vector Valley</title>
+  <title>Porsche Chase: Vector Drift - Vector Valley</title>
   <style>
-    * { box-sizing: border-box; user-select: none; }
-    input { user-select: text; }
-    body { margin: 0; background: #1a1b26; color: #fff; font-family: monospace; display: flex; flex-direction: column; height: 100dvh; overflow: hidden; touch-action: none; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; background: #24283b; font-size: 12px; }
-    .topbar-right { display: flex; align-items: center; gap: 8px; }
-    #btn-save { padding: 6px 10px; border-radius: 4px; border: none; background: #7aa2f7; color: #1a1b26; font-weight: bold; cursor: pointer; }
-    #btn-save:disabled { opacity: 0.5; cursor: not-allowed; }
-    .screen { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 8px; min-height: 0; }
-    canvas { width: 100%; max-width: 720px; max-height: 100%; aspect-ratio: 3/2; image-rendering: pixelated; border: 4px solid #414868; border-radius: 8px; background: #11131c; }
-    .controls { display: none; height: 34dvh; padding: 12px 24px; justify-content: space-between; align-items: center; background: #24283b; }
-    @media (pointer: coarse) { .controls { display: flex; } }
-    .dpad { display: grid; grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(3, 48px); gap: 4px; }
-    .btn { background: #414868; border: none; border-radius: 8px; color: #fff; font-size: 18px; touch-action: none; }
-    .btn:active { background: #7aa2f7; color: #1a1b26; }
-    #login-box { position: fixed; inset: 0; background: #1a1b26; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; z-index: 10; padding: 16px; }
-    #login-form { display: flex; flex-direction: column; gap: 10px; align-items: center; }
-    #login-form input, #login-form button { width: 240px; padding: 9px; border-radius: 4px; border: none; font-family: monospace; }
-    #login-error { color: #f7768e; font-size: 12px; max-width: 280px; text-align: center; min-height: 16px; }
-    #save-msg { color: #9ece6a; font-size: 12px; }
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    input {
+      user-select: text;
+    }
+
+    body {
+      margin: 0;
+      background: #13141f;
+      color: #fff;
+      font-family: 'Segoe UI', monospace;
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      background: #1f2335;
+      border-bottom: 2px solid #292e42;
+      font-size: 12px;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    #btn-save {
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: none;
+      background: #7aa2f7;
+      color: #1a1b26;
+      font-weight: bold;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+
+    #btn-save:hover:not(:disabled) {
+      background: #89b4fa;
+    }
+
+    #btn-save:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .screen {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 8px;
+      min-height: 0;
+    }
+
+    canvas {
+      width: 100%;
+      max-width: 720px;
+      max-height: 100%;
+      aspect-ratio: 3/2;
+      image-rendering: pixelated;
+      border: 4px solid #414868;
+      border-radius: 10px;
+      background: #11131c;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .controls {
+      display: none;
+      height: 34dvh;
+      padding: 12px 24px;
+      justify-content: space-between;
+      align-items: center;
+      background: #24283b;
+    }
+
+    @media (pointer: coarse) {
+      .controls {
+        display: flex;
+      }
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 48px);
+      grid-template-rows: repeat(3, 48px);
+      gap: 4px;
+    }
+
+    .btn {
+      background: #414868;
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 18px;
+      touch-action: none;
+    }
+
+    .btn:active {
+      background: #7aa2f7;
+      color: #1a1b26;
+    }
+
+    #login-box {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at top, #24283b 0%, #13141f 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      z-index: 10;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .title-badge {
+      background: #f7768e;
+      color: #13141f;
+      font-weight: 800;
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      letter-spacing: 1px;
+    }
+
+    .game-title {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      color: #7aa2f7;
+      text-shadow: 0 2px 10px rgba(122, 162, 247, 0.3);
+    }
+
+    .game-sub {
+      margin: 0;
+      font-size: 12px;
+      color: #a9b1d6;
+      max-width: 340px;
+      line-height: 1.5;
+    }
+
+    #login-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+      background: #1f2335;
+      padding: 20px;
+      border-radius: 12px;
+      border: 1px solid #414868;
+    }
+
+    #login-form input,
+    #login-form button {
+      width: 250px;
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid #414868;
+      font-family: monospace;
+      background: #16161e;
+      color: #fff;
+    }
+
+    #login-form button {
+      background: #9ece6a;
+      color: #13141f;
+      font-weight: 800;
+      border: none;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    #login-form button:hover {
+      background: #b9f27c;
+    }
+
+    #login-error {
+      color: #f7768e;
+      font-size: 12px;
+      max-width: 280px;
+      text-align: center;
+      min-height: 16px;
+      margin: 0;
+    }
+
+    #save-msg {
+      color: #9ece6a;
+      font-size: 12px;
+    }
   </style>
 </head>
+
 <body>
   <div id="login-box">
-    <h3>Vector Valley (SQLite Starter)</h3>
+    <span class="title-badge">ALJABAR LINEAR • VECTOR VALLEY EDITION</span>
+    <h1 class="game-title">PORSCHE CHASE: VECTOR DRIFT</h1>
+    <p class="game-sub">Kendalikan mobil sport Porsche melewati lintasan licin (inersia vektor), meluncur di pembatas
+      sirkuit (proyeksi ortogonal), dan hindari radar FOV mobil polisi!</p>
     <form id="login-form">
-      <input id="uname" placeholder="Nama pengguna / NIM" autocomplete="username" required />
+      <input id="uname" placeholder="Nama pembalap / NIM" autocomplete="username" required />
       <input id="upass" type="password" placeholder="Kata sandi akun uji" autocomplete="current-password" required />
-      <button id="btn-go" type="submit" style="background:#7aa2f7;color:#1a1b26;font-weight:bold;cursor:pointer;">Login dan Muat Progres</button>
+      <button id="btn-go" type="submit">▶ PLAY &amp; MUAT PROGRES</button>
     </form>
     <p id="login-error"></p>
   </div>
@@ -50,9 +241,12 @@
   </div>
   <div class="controls">
     <div class="dpad">
-      <div></div><button class="btn" data-bit="1" type="button">▲</button><div></div>
-      <button class="btn" data-bit="4" type="button">◀</button><div></div><button class="btn" data-bit="8" type="button">▶</button>
-      <div></div><button class="btn" data-bit="2" type="button">▼</button><div></div>
+      <div></div><button class="btn" data-bit="1" type="button">▲</button>
+      <div></div>
+      <button class="btn" data-bit="4" type="button">◀</button>
+      <div></div><button class="btn" data-bit="8" type="button">▶</button>
+      <div></div><button class="btn" data-bit="2" type="button">▼</button>
+      <div></div>
     </div>
   </div>
 
@@ -71,6 +265,21 @@
     let engine = null;
     let animId = null;
     let mask = 0;
+    let stepsCount = 0;
+    let spottedCount = 0;
+    let prevSpotted = false;
+    let carAngle = 0;
+
+    // Opsional: otomatis memuat gambar jika ditaruh di public/assets/porsche.png & police.png
+    const porscheImg = new Image();
+    let porscheLoaded = false;
+    porscheImg.onload = () => { porscheLoaded = true; };
+    porscheImg.src = './assets/porsche.png';
+
+    const policeImg = new Image();
+    let policeLoaded = false;
+    policeImg.onload = () => { policeLoaded = true; };
+    policeImg.src = './assets/police.png';
 
     const keys = {
       ArrowUp: 1, KeyW: 1,
@@ -91,21 +300,55 @@
         mask &= ~keys[e.code];
       }
     });
-    window.addEventListener('blur', () => {
-      mask = 0;
-    });
+    window.addEventListener('blur', () => { mask = 0; });
 
     document.querySelectorAll('[data-bit]').forEach((btn) => {
       const bit = Number(btn.dataset.bit);
       const release = () => { mask &= ~bit; };
-      btn.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        mask |= bit;
-      });
+      btn.addEventListener('pointerdown', (e) => { e.preventDefault(); mask |= bit; });
       btn.addEventListener('pointerup', release);
       btn.addEventListener('pointercancel', release);
       btn.addEventListener('pointerleave', release);
     });
+
+    function drawPorsche(ctx, x, y, angle) {
+      ctx.save();
+      ctx.translate(x + 8, y + 8);
+      ctx.rotate(angle);
+      if (porscheLoaded) {
+        ctx.drawImage(porscheImg, -8, -8, 16, 16);
+      } else {
+        ctx.fillStyle = '#18181b';
+        ctx.fillRect(-7, -5, 14, 10);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(-5, -4, 10, 2);
+        ctx.fillRect(-5, 2, 10, 2);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(1, -3.5, 3, 7);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(6, -4, 1.5, 2);
+        ctx.fillRect(6, 2, 1.5, 2);
+      }
+      ctx.restore();
+    }
+
+    function drawPolice(ctx, x, y, spotted) {
+      ctx.save();
+      ctx.translate(x + 8, y + 8);
+      if (policeLoaded) {
+        ctx.drawImage(policeImg, -8, -8, 16, 16);
+      } else {
+        ctx.fillStyle = '#1e3a8a';
+        ctx.fillRect(-7, -5, 14, 10);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(-3, -5, 6, 10);
+        ctx.fillStyle = spotted ? '#ef4444' : '#3b82f6';
+        ctx.fillRect(-1, -4, 2, 4);
+        ctx.fillStyle = spotted ? '#3b82f6' : '#ef4444';
+        ctx.fillRect(-1, 0, 2, 4);
+      }
+      ctx.restore();
+    }
 
     loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -140,31 +383,91 @@
         const wasm = await wasmMod.default();
         engine = new wasmMod.GameEngine(data.pos_x, data.pos_y);
         const userId = data.user_id;
+        stepsCount = data.steps_count || 0;
+        spottedCount = data.spotted_count || 0;
+        prevSpotted = false;
         upassInput.value = '';
         saveMsgEl.textContent = '';
 
         loginBox.style.display = 'none';
         saveBtn.disabled = false;
-        statusEl.textContent = `ID pengguna: ${userId}`;
 
         const ctx = document.getElementById('gba').getContext('2d');
 
         function loop() {
           try {
+            const oldX = engine.get_pos_x();
+            const oldY = engine.get_pos_y();
             engine.set_input(mask);
             engine.update();
+
+            const newX = engine.get_pos_x();
+            const newY = engine.get_pos_y();
+            const dx = newX - oldX;
+            const dy = newY - oldY;
+            if (Math.hypot(dx, dy) > 0.05) {
+              stepsCount += 1;
+              carAngle = Math.atan2(dy, dx);
+            }
+
+            const nowSpotted = engine.is_spotted();
+            if (nowSpotted && !prevSpotted) {
+              spottedCount += 1;
+            }
+            prevSpotted = nowSpotted;
+
             const px = new Uint8ClampedArray(wasm.memory.buffer, engine.get_buffer_ptr(), 240 * 160 * 4);
             ctx.putImageData(new ImageData(px, 240, 160), 0, 0);
-            const posText = `(${engine.get_pos_x().toFixed(1)}, ${engine.get_pos_y().toFixed(1)})`;
-            statusEl.textContent = `ID pengguna: ${userId} | Posisi: ${posText}`;
-            hudEl.style.color = engine.is_spotted() ? '#f7768e' : '#a9b1d6';
-            hudEl.textContent = engine.is_spotted()
-              ? '⚠️ TERDETEKSI OLEH TRAINER! (Bab 3.2, hasil kali titik)'
-              : 'Gerak: WASD atau tombol panah | Lantai es: inersia | Dinding: proyeksi (Bab 3.3)';
+
+            const tx = engine.get_trainer_x() + 8;
+            const ty = engine.get_trainer_y() + 8;
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(tx, ty);
+            ctx.arc(tx, ty, 72, Math.PI - Math.PI / 6, Math.PI + Math.PI / 6);
+            ctx.closePath();
+            ctx.fillStyle = nowSpotted ? 'rgba(239, 68, 68, 0.32)' : 'rgba(59, 130, 246, 0.22)';
+            ctx.fill();
+            ctx.strokeStyle = nowSpotted ? 'rgba(239, 68, 68, 0.8)' : 'rgba(96, 165, 250, 0.6)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.restore();
+
+            drawPolice(ctx, engine.get_trainer_x(), engine.get_trainer_y(), nowSpotted);
+            drawPorsche(ctx, newX, newY, carAngle);
+
+            const vx = engine.get_vel_x();
+            const vy = engine.get_vel_y();
+            const speed = Math.hypot(vx, vy);
+            if (speed > 0.05) {
+              const cx = newX + 8;
+              const cy = newY + 8;
+              const ex = cx + vx * 12;
+              const ey = cy + vy * 12;
+              ctx.save();
+              ctx.strokeStyle = '#facc15';
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.moveTo(cx, cy);
+              ctx.lineTo(ex, ey);
+              ctx.stroke();
+              ctx.fillStyle = '#facc15';
+              ctx.beginPath();
+              ctx.arc(ex, ey, 2, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
+
+            const posText = `(${newX.toFixed(1)}, ${newY.toFixed(1)})`;
+            statusEl.textContent = `ID: ${userId} | Pos: ${posText} | Jarak: ${stepsCount} | Tilang: ${spottedCount}x`;
+            hudEl.style.color = nowSpotted ? '#f7768e' : '#a9b1d6';
+            hudEl.textContent = nowSpotted
+              ? '🚨 TERTANGKAP RADAR POLISI! (Dot Product FOV)'
+              : 'WASD/Panah: Gas Porsche | Biru: Lintasan Es (Drift) | Panah Kuning: Vektor Kecepatan';
             animId = requestAnimationFrame(loop);
           } catch (err) {
             hudEl.style.color = '#f7768e';
-            hudEl.textContent = 'Eksekusi WASM terhenti. Periksa konsol peramban dan jalankan cargo test untuk memeriksa fungsi todo!() di game_wasm/src/linalg.rs.';
+            hudEl.textContent = 'Eksekusi WASM terhenti. Periksa konsol peramban.';
             console.error(err);
             if (animId) cancelAnimationFrame(animId);
           }
@@ -190,6 +493,8 @@
           body: JSON.stringify({
             pos_x: engine.get_pos_x(),
             pos_y: engine.get_pos_y(),
+            steps_count: stepsCount,
+            spotted_count: spottedCount,
           }),
         });
         if (resp.status === 401) {
@@ -210,9 +515,9 @@
           return;
         }
         saveMsgEl.style.color = '#9ece6a';
-        saveMsgEl.textContent = 'Progres tersimpan di game.db.';
+        saveMsgEl.textContent = 'Progres &amp; statistik tersimpan!';
         setTimeout(() => {
-          if (saveMsgEl.textContent === 'Progres tersimpan di game.db.') {
+          if (saveMsgEl.textContent === 'Progres &amp; statistik tersimpan!') {
             saveMsgEl.textContent = '';
           }
         }, 2500);
@@ -226,4 +531,5 @@
     });
   </script>
 </body>
+
 </html>
