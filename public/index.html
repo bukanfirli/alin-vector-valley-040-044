@@ -273,6 +273,8 @@
     let caughtCount = 0;
     let caughtFlash = 0;
     let lastSpotFrame = -999;
+    let oilTrail = 0;
+    const skids = [];
 
     // Opsional: otomatis memuat gambar jika ditaruh di public/assets/porsche.png & police.png
     const porscheImg = new Image();
@@ -410,6 +412,8 @@
         caughtCount = 0;
         caughtFlash = 0;
         lastSpotFrame = -999;
+        oilTrail = 0;
+        skids.length = 0;
         upassInput.value = '';
         saveMsgEl.textContent = '';
 
@@ -429,22 +433,108 @@
             const newX = engine.get_pos_x();
             const newY = engine.get_pos_y();
 
-            const dx = newX - oldX;
-            const dy = newY - oldY;
-            if (Math.hypot(dx, dy) > 0.05) {
-              stepsCount += 1;
-              carAngle = Math.atan2(dy, dx);
+            // Tertangkap polisi: mobil dikembalikan ke garis start oleh engine.
+            const caughtNow = engine.get_caught_count();
+            if (caughtNow > caughtCount) {
+              caughtCount = caughtNow;
+              caughtFlash = 120;
+              carAngle = 0;
+              oilTrail = 0;
+              skids.length = 0;
+            } else {
+              const dx = newX - oldX;
+              const dy = newY - oldY;
+              if (Math.hypot(dx, dy) > 0.05) {
+                stepsCount += 1;
+                carAngle = Math.atan2(dy, dx);
+              }
             }
+            if (caughtFlash > 0) caughtFlash -= 1;
+
+            const nowSpotted = engine.is_spotted();
+            if (nowSpotted && !prevSpotted && frame - lastSpotFrame > 45) {
+              spottedCount += 1;
+              lastSpotFrame = frame;
+            }
+            prevSpotted = nowSpotted;
+            const onOil = engine.is_on_oil();
 
             const px = new Uint8ClampedArray(wasm.memory.buffer, engine.get_buffer_ptr(), 240 * 160 * 4);
             ctx.putImageData(new ImageData(px, 240, 160), 0, 0);
 
+            const tx = engine.get_trainer_x() + 8;
+            const ty = engine.get_trainer_y() + 8;
             const policeAngle = Math.atan2(engine.get_trainer_dir_y(), engine.get_trainer_dir_x());
-            drawPolice(ctx, engine.get_trainer_x(), engine.get_trainer_y(), false, policeAngle, frame);
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(tx, ty);
+            ctx.arc(tx, ty, 72, policeAngle - Math.PI / 6, policeAngle + Math.PI / 6);
+            ctx.closePath();
+            ctx.fillStyle = nowSpotted ? 'rgba(239, 68, 68, 0.32)' : 'rgba(59, 130, 246, 0.22)';
+            ctx.fill();
+            ctx.strokeStyle = nowSpotted ? 'rgba(239, 68, 68, 0.8)' : 'rgba(96, 165, 250, 0.6)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.restore();
+
+            // Jejak ban berminyak: tetap terbawa beberapa saat setelah keluar dari oli.
+            if (onOil) oilTrail = 90;
+            else if (oilTrail > 0) oilTrail -= 1;
+            if (oilTrail > 0 && Math.hypot(engine.get_vel_x(), engine.get_vel_y()) > 0.3) {
+              const cxs = newX + 8;
+              const cys = newY + 8;
+              const ox = -Math.sin(carAngle) * 3;
+              const oy = Math.cos(carAngle) * 3;
+              skids.push([cxs + ox, cys + oy, cxs - ox, cys - oy, oilTrail]);
+              if (skids.length > 160) skids.shift();
+            }
+            for (let i = 0; i < skids.length; i++) {
+              const sk = skids[i];
+              ctx.fillStyle = `rgba(10, 8, 18, ${0.1 + 0.5 * (i / skids.length)})`;
+              ctx.fillRect(sk[0] - 1, sk[1] - 1, 2, 2);
+              ctx.fillRect(sk[2] - 1, sk[3] - 1, 2, 2);
+            }
+
+            drawPolice(ctx, engine.get_trainer_x(), engine.get_trainer_y(), nowSpotted, policeAngle, frame);
             drawPorsche(ctx, newX, newY, carAngle);
 
+            const vx = engine.get_vel_x();
+            const vy = engine.get_vel_y();
+            const speed = Math.hypot(vx, vy);
+            if (speed > 0.05) {
+              const cx = newX + 8;
+              const cy = newY + 8;
+              const ex = cx + vx * 12;
+              const ey = cy + vy * 12;
+              ctx.save();
+              ctx.strokeStyle = '#facc15';
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.moveTo(cx, cy);
+              ctx.lineTo(ex, ey);
+              ctx.stroke();
+              ctx.fillStyle = '#facc15';
+              ctx.beginPath();
+              ctx.arc(ex, ey, 2, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
+
             const posText = `(${newX.toFixed(1)}, ${newY.toFixed(1)})`;
-            statusEl.textContent = `ID: ${userId} | Pos: ${posText} | Jarak: ${stepsCount}`;
+            statusEl.textContent = `ID: ${userId} | Pos: ${posText} | Jarak: ${stepsCount} | Tilang: ${spottedCount}x | Tertangkap: ${caughtCount}x`;
+            if (caughtFlash > 0) {
+              hudEl.style.color = '#f7768e';
+              hudEl.textContent = '🚔 TERTANGKAP POLISI! Mobil dikembalikan ke garis start.';
+            } else if (nowSpotted) {
+              hudEl.style.color = '#f7768e';
+              hudEl.textContent = '🚨 POLISI MENGEJAR! Radar mengunci mobilmu (Dot Product FOV)';
+            } else if (onOil) {
+              hudEl.style.color = '#e0af68';
+              hudEl.textContent = '🛢️ OLI! Mobil terus meluncur, kecepatan sulit diubah (inersia vektor)';
+            } else {
+              hudEl.style.color = '#a9b1d6';
+              hudEl.textContent = 'WASD/Panah: Gas Porsche | Bercak hitam = oli (inersia) | Panah Kuning: Vektor Kecepatan';
+            }
             animId = requestAnimationFrame(loop);
           } catch (err) {
             hudEl.style.color = '#f7768e';
